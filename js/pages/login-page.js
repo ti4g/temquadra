@@ -1,9 +1,5 @@
-<<<<<<< HEAD
-import { login, estaAutenticado } from '../services/auth_service.js';
-=======
 // js/pages/login-page.js
 import { login, estaAutenticado } from '../services/auth.service.js';
->>>>>>> e897a4c9850108e7800024fdfabd297c4e7cbf1e
 
 document.addEventListener('DOMContentLoaded', () => {
     // Quem já está logado vai direto pro painel

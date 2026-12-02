@@ -1,31 +1,12 @@
 // js/pages/map-page.js
-<<<<<<< HEAD
-import { listarQuadras } from '../services/quadras_service.js';
-import { escaparHtml } from '../core/utils.js';
-import { inicializarSugerir } from '../components/sugerir.js';
-
-
-let map;
-let camadaMarcadores;
-let quadras = [];
-let carregou = false;
-=======
 import { listarQuadras } from '../services/quadras.service.js';
 import { escaparHtml as esc, normalizarTexto } from '../core/utils.js';
 import { PISOS, COBERTURAS, EXTRAS, extrasDaApi, infoPiso, imagemPadrao, normalizarQuadra, distanciaKm, formatarDistancia } from '../core/quadra.js';
 import { icone, avisar, criarGaveta, usarImagemReserva, ativarRolagemFiltros } from '../components/ui.js';
 import { iniciarSugerir, prepararSugerir } from '../components/sugerir.js';
->>>>>>> e897a4c9850108e7800024fdfabd297c4e7cbf1e
 
 const CENTRO_PALMAS = [-10.2085, -48.3470];
 
-<<<<<<< HEAD
-document.addEventListener('DOMContentLoaded', () => {
-    iniciarMapa();
-    carregarQuadras();
-    inicializarSugerir();
-
-=======
 const estado = {
     quadras: [],
     carregou: false,
@@ -38,7 +19,6 @@ const estado = {
     voce: null,           // { lat, lng }
     selecionada: null
 };
->>>>>>> e897a4c9850108e7800024fdfabd297c4e7cbf1e
 
 let mapa, camadaPinos, pinoVoce, gaveta;
 const pinos = new Map();
@@ -229,14 +209,6 @@ function renderLista(lista) {
         </li>`).join('');
 }
 
-<<<<<<< HEAD
-/**
- * Abertura fluida do Painel Lateral de Detalhes
- */
-
-function abrirDetalhe(id) {
-    const q = quadras.find(item => item.id === id);
-=======
 function renderCarregando() {
     $('#lista').innerHTML = Array.from({ length: 3 }, () => `
         <li class="esqueleto" aria-hidden="true">
@@ -357,7 +329,6 @@ window.addEventListener('popstate', () => fecharVisual());
 /* ---------- Detalhe da quadra ---------- */
 function abrirDetalhe(id) {
     const q = estado.quadras.find(item => item.id === id);
->>>>>>> e897a4c9850108e7800024fdfabd297c4e7cbf1e
     if (!q) return;
 
     estado.selecionada = id;

@@ -1,5 +1,5 @@
 // js/core/router.js
-import { estaAutenticado } from '../services/auth_service.js';
+import { estaAutenticado } from '../services/auth.service.js';
 
 /** Manda pro login quem abre o painel sem estar logado. Devolve false nesse caso. */
 export function verificarAcessoAdmin() {
