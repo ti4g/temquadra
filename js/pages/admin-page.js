@@ -16,10 +16,19 @@ import {
     listarSugestoes, 
     aprovarSugestao 
 } from '../services/sugestoes.service.js';
+import {
+    listarUsuarios,
+    buscarUsuarioPorId,
+    listarResponsaveisDisponiveis,
+    criarUsuario,
+    atualizarUsuario,
+    deletarUsuario
+} from '../services/userservice.js';
 
 let quadrasCache = [];
 let pontosCache = [];
 let sugestoesCache = [];
+let usuariosCache = [];
 let sugestaoSelecionadaId = null;
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -49,20 +58,29 @@ document.addEventListener('DOMContentLoaded', () => {
     carregarQuadras();
     carregarPontos();
     carregarSugestoes();
+    carregarUsuarios();
 
+    // Quadras
     document.getElementById('qCep')?.addEventListener('blur', buscarEnderecoPorCep);
     document.getElementById('qCep')?.addEventListener('input', formatarMascaraCep);
-
     document.getElementById('btnNovaQuadra')?.addEventListener('click', () => abrirModalQuadra());
     document.getElementById('formQuadra')?.addEventListener('submit', handleSalvarQuadra);
     document.getElementById('filtro-quadras')?.addEventListener('input', (e) => filtrarQuadras(e.target.value));
 
+    // Pontos de Doação
     document.getElementById('btnNovoPonto')?.addEventListener('click', () => abrirModalPonto());
     document.getElementById('formPonto')?.addEventListener('submit', handleSalvarPonto);
     document.getElementById('filtro-pontos')?.addEventListener('input', (e) => filtrarPontos(e.target.value));
 
+    // Sugestões
     document.getElementById('btnConfirmarAprovacao')?.addEventListener('click', handleAprovarSugestao);
     document.getElementById('filtro-sugestoes')?.addEventListener('input', (e) => filtrarSugestoes(e.target.value));
+
+    // Usuários
+    document.getElementById('btnNovoUsuario')?.addEventListener('click', () => abrirModalUsuario());
+    document.getElementById('formUsuario')?.addEventListener('submit', handleSalvarUsuario);
+    document.getElementById('filtro-usuarios')?.addEventListener('input', aplicarFiltrosUsuarios);
+    document.getElementById('filtro-role-usuario')?.addEventListener('change', aplicarFiltrosUsuarios);
 });
 
 function formatarMascaraCep(e) {
@@ -117,15 +135,14 @@ function fecharModal(dialogEl) {
 
 function configurarMenuSidebar() {
     const botoes = document.querySelectorAll('.admin-nav-item');
-    const secQuadras = document.getElementById('sec-quadras');
-    const secSugestoes = document.getElementById('sec-sugestoes');
-    const secPontos = document.getElementById('sec-pontos');
+    const secoes = ['sec-quadras', 'sec-sugestoes', 'sec-pontos', 'sec-usuarios'];
     const titulo = document.getElementById('tituloPagina');
 
     const titulos = {
         'sec-quadras': 'Quadras do Mapa',
         'sec-sugestoes': 'Sugestões Recebidas',
-        'sec-pontos': 'Pontos de Doação'
+        'sec-pontos': 'Pontos de Doação',
+        'sec-usuarios': 'Gerenciamento de Usuários'
     };
 
     botoes.forEach(btn => {
@@ -134,9 +151,10 @@ function configurarMenuSidebar() {
             btn.classList.add('active');
 
             const targetId = btn.dataset.tab;
-            if (secQuadras) secQuadras.hidden = targetId !== 'sec-quadras';
-            if (secSugestoes) secSugestoes.hidden = targetId !== 'sec-sugestoes';
-            if (secPontos) secPontos.hidden = targetId !== 'sec-pontos';
+            secoes.forEach(secId => {
+                const el = document.getElementById(secId);
+                if (el) el.hidden = secId !== targetId;
+            });
 
             if (titulo && titulos[targetId]) {
                 titulo.textContent = titulos[targetId];
@@ -147,7 +165,225 @@ function configurarMenuSidebar() {
     });
 }
 
-/* GERENCIAMENTO DE QUADRAS */
+/* =========================================================
+   GERENCIAMENTO DE USUÁRIOS
+   ========================================================= */
+async function carregarUsuarios() {
+    const listaEl = document.getElementById('lista-usuarios');
+    const contEl = document.getElementById('cont-usuarios');
+    if (!listaEl) return;
+
+    try {
+        usuariosCache = await listarUsuarios();
+        if (contEl) contEl.textContent = usuariosCache.length;
+        aplicarFiltrosUsuarios();
+    } catch (err) {
+        listaEl.innerHTML = `<li class="vazio"><p style="color:var(--admin-danger);">Erro ao carregar usuários: ${err.message}</p></li>`;
+    }
+}
+
+function formatarBadgeRole(role) {
+    const mapa = {
+        ADMIN: { label: 'ADMIN', bg: 'rgba(239, 68, 68, 0.15)', color: '#f87171' },
+        LIDER: { label: 'LÍDER', bg: 'rgba(245, 158, 11, 0.15)', color: '#fbbf24' },
+        USUARIO: { label: 'USUÁRIO', bg: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8' }
+    };
+    const cfg = mapa[role] || mapa.USUARIO;
+    return `<span style="padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; background: ${cfg.bg}; color: ${cfg.color};">${cfg.label}</span>`;
+}
+
+function renderizarUsuarios(lista) {
+    const listaEl = document.getElementById('lista-usuarios');
+    if (!listaEl) return;
+    listaEl.innerHTML = '';
+
+    if (!lista || lista.length === 0) {
+        listaEl.innerHTML = '<li class="vazio"><p>Nenhum usuário encontrado.</p></li>';
+        return;
+    }
+
+    const userIdLogado = localStorage.getItem('userId');
+
+    lista.forEach(u => {
+        const ehProprioUsuario = userIdLogado && u.idUsuario === userIdLogado;
+        const dataFormatada = u.dataCriacao
+            ? new Date(u.dataCriacao).toLocaleDateString('pt-BR')
+            : '-';
+
+        const li = document.createElement('li');
+        li.className = 'linha';
+        li.innerHTML = `
+            <div style="width: 48px; height: 48px; border-radius: 50%; background: rgba(255,255,255,0.08); display: grid; place-items: center; font-weight: 700; font-size: 18px;">
+                ${(u.name || '?').charAt(0).toUpperCase()}
+            </div>
+            <div class="linha__info">
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                    <span class="linha__nome">${u.name}</span>
+                    ${formatarBadgeRole(u.role)}
+                    ${ehProprioUsuario ? '<span style="font-size:11px; opacity:0.7;">(Você)</span>' : ''}
+                </div>
+                <span class="linha__meta">${u.email} · Criado em ${dataFormatada}</span>
+            </div>
+            <div class="linha__acoes" onclick="event.stopPropagation()">
+                <button type="button" class="btn btn--claro btn-editar-usuario">Editar</button>
+                ${!ehProprioUsuario
+                    ? `<button type="button" class="btn btn--claro btn-excluir-usuario" style="color:var(--admin-danger);">Excluir</button>`
+                    : ''
+                }
+            </div>
+        `;
+
+        li.addEventListener('click', () => exibirDetalhesUsuario(u));
+        li.querySelector('.btn-editar-usuario').addEventListener('click', () => handleEditarUsuario(u.idUsuario));
+        li.querySelector('.btn-excluir-usuario')?.addEventListener('click', () => handleExcluirUsuario(u));
+
+        listaEl.appendChild(li);
+    });
+}
+
+function aplicarFiltrosUsuarios() {
+    const termo = (document.getElementById('filtro-usuarios')?.value || '').toLowerCase().trim();
+    const roleFiltro = document.getElementById('filtro-role-usuario')?.value || '';
+
+    const filtrados = usuariosCache.filter(u => {
+        const bateTexto = !termo ||
+            (u.name && u.name.toLowerCase().includes(termo)) ||
+            (u.email && u.email.toLowerCase().includes(termo));
+        const bateRole = !roleFiltro || u.role === roleFiltro;
+        return bateTexto && bateRole;
+    });
+
+    renderizarUsuarios(filtrados);
+}
+
+function abrirModalUsuario(usuario = null) {
+    const modal = document.getElementById('modalUsuario');
+    if (!modal) return;
+
+    const ehEdicao = Boolean(usuario);
+    document.getElementById('uId').value = ehEdicao ? usuario.idUsuario : '';
+    document.getElementById('uNomeInput').value = ehEdicao ? usuario.name : '';
+    document.getElementById('uEmailInput').value = ehEdicao ? usuario.email : '';
+    document.getElementById('uRoleInput').value = ehEdicao ? usuario.role : 'USUARIO';
+
+    const inputSenha = document.getElementById('uSenhaInput');
+    const dicaSenha = document.getElementById('dicaSenhaUsuario');
+    const labelSenha = document.getElementById('labelSenhaUsuario');
+
+    inputSenha.value = '';
+    inputSenha.required = !ehEdicao;
+    if (dicaSenha) dicaSenha.hidden = !ehEdicao;
+    if (labelSenha) labelSenha.textContent = ehEdicao ? 'Nova Senha (opcional)' : 'Senha';
+
+    const titulo = document.getElementById('modalUsuarioTitulo');
+    if (titulo) titulo.textContent = ehEdicao ? 'Editar usuário' : 'Novo usuário';
+
+    abrirModalDialog(modal);
+}
+
+async function handleEditarUsuario(id) {
+    try {
+        const usuario = await buscarUsuarioPorId(id);
+        abrirModalUsuario(usuario);
+    } catch (err) {
+        alert(`Erro ao carregar dados do usuário: ${err.message}`);
+    }
+}
+
+async function handleSalvarUsuario(e) {
+    e.preventDefault();
+    const id = document.getElementById('uId').value;
+    const modal = document.getElementById('modalUsuario');
+
+    const payload = {
+        name: document.getElementById('uNomeInput').value.trim(),
+        email: document.getElementById('uEmailInput').value.trim(),
+        role: document.getElementById('uRoleInput').value
+    };
+
+    const senha = document.getElementById('uSenhaInput').value;
+    if (senha) {
+        payload.passwords = senha;
+    }
+
+    try {
+        if (id) {
+            await atualizarUsuario(id, payload);
+        } else {
+            await criarUsuario(payload);
+        }
+
+        fecharModal(modal);
+        await carregarUsuarios();
+    } catch (err) {
+        alert(`Erro ao salvar usuário: ${err.message}`);
+    }
+}
+
+async function handleExcluirUsuario(usuario) {
+    if (confirm(`Deseja realmente excluir permanentemente o usuário "${usuario.name}" (${usuario.email})?`)) {
+        try {
+            await deletarUsuario(usuario.idUsuario);
+            await carregarUsuarios();
+        } catch (err) {
+            alert(`Erro ao excluir usuário: ${err.message}`);
+        }
+    }
+}
+
+function exibirDetalhesUsuario(u) {
+    const modal = document.getElementById('modalDetalheAdmin');
+    const conteudo = document.getElementById('conteudoDetalheAdmin');
+    const divMidia = document.getElementById('modalDetalheMidia');
+    const imgFoto = document.getElementById('modalDetalheFoto');
+    const tituloEl = document.getElementById('modalDetalheTitulo');
+
+    if (tituloEl) tituloEl.textContent = `Usuário: ${u.name}`;
+
+    if (divMidia && imgFoto) {
+        imgFoto.style.display = 'none';
+        divMidia.innerHTML = '<span style="font-size: 32px;">👤</span>';
+        divMidia.classList.add('visualizacao-midia--fallback');
+        modal?.classList.remove('dialog-sem-imagem');
+    }
+
+    const dataFormatada = u.dataCriacao
+        ? new Date(u.dataCriacao).toLocaleString('pt-BR')
+        : 'Não registrada';
+
+    if (conteudo) {
+        conteudo.innerHTML = `
+            <div class="grid-detalhes">
+                <div class="card-detalhe-item">
+                    <span class="card-detalhe-item__rotulo">Nome</span>
+                    <span class="card-detalhe-item__valor">${u.name}</span>
+                </div>
+                <div class="card-detalhe-item">
+                    <span class="card-detalhe-item__rotulo">E-mail</span>
+                    <span class="card-detalhe-item__valor">${u.email}</span>
+                </div>
+                <div class="card-detalhe-item">
+                    <span class="card-detalhe-item__rotulo">Permissão (Role)</span>
+                    <span class="card-detalhe-item__valor">${formatarBadgeRole(u.role)}</span>
+                </div>
+                <div class="card-detalhe-item">
+                    <span class="card-detalhe-item__rotulo">Data de Cadastro</span>
+                    <span class="card-detalhe-item__valor">${dataFormatada}</span>
+                </div>
+                <div class="card-detalhe-item">
+                    <span class="card-detalhe-item__rotulo">ID do Usuário</span>
+                    <span class="card-detalhe-item__valor" style="font-size: 12px;">${u.idUsuario}</span>
+                </div>
+            </div>
+        `;
+    }
+
+    abrirModalDialog(modal);
+}
+
+/* =========================================================
+   GERENCIAMENTO DE QUADRAS
+   ========================================================= */
 async function carregarQuadras() {
     const listaEl = document.getElementById('lista-quadras');
     const contEl = document.getElementById('cont-quadras');
@@ -315,7 +551,6 @@ function exibirDetalhesQuadra(q) {
     const tituloEl = document.getElementById('modalDetalheTitulo');
     if (tituloEl) tituloEl.textContent = `Quadra: ${q.nome}`;
 
-    // Obtendo a foto de forma segura
     const fotoUrl = (q.imagens && q.imagens.length > 0) 
         ? (q.imagens[0].urlMinio || q.imagens[0]) 
         : (q.fotos && q.fotos.length > 0 ? (q.fotos[0].urlMinio || q.fotos[0]) : '');
@@ -356,7 +591,7 @@ function exibirDetalhesQuadra(q) {
                 <div class="card-detalhe-item">
                     <span class="card-detalhe-item__rotulo">Recursos Presentes</span>
                     <span class="card-detalhe-item__valor">
-                        ${q.iluminacao ? '💡 IluminaçãoNoturna | ' : ''}
+                        ${q.iluminacao ? '💡 Iluminação Noturna | ' : ''}
                         ${q.acessibilidade ? '♿ Acessibilidade | ' : ''}
                         ${q.banheiro ? '🚻 Banheiro | ' : ''}
                         ${q.bebedouro ? '🚰 Bebedouro' : ''}
@@ -374,7 +609,9 @@ function exibirDetalhesQuadra(q) {
     abrirModalDialog(modal);
 }
 
-/* GERENCIAMENTO DE SUGESTÕES */
+/* =========================================================
+   GERENCIAMENTO DE SUGESTÕES
+   ========================================================= */
 async function carregarSugestoes() {
     const listaEl = document.getElementById('lista-sugestoes');
     const contEl = document.getElementById('cont-sugestoes');
@@ -453,13 +690,8 @@ function abrirModalSugestao(sugestao) {
         : (sugestao.fotos && sugestao.fotos.length > 0 ? (sugestao.fotos[0].urlMinio || sugestao.fotos[0]) : '');
 
     if (imgFoto) {
-        if (fotoUrl) {
-            imgFoto.src = fotoUrl;
-            imgFoto.style.display = 'block';
-        } else {
-            imgFoto.src = 'https://via.placeholder.com/500x200?text=Sem+Foto';
-            imgFoto.style.display = 'block';
-        }
+        imgFoto.src = fotoUrl || 'https://via.placeholder.com/500x200?text=Sem+Foto';
+        imgFoto.style.display = 'block';
     }
 
     if (conteudo) {
@@ -556,7 +788,9 @@ function exibirDetalhesSugestao(s) {
     abrirModalDialog(modal);
 }
 
-/* GERENCIAMENTO DE PONTOS DE DOAÇÃO / COLETA */
+/* =========================================================
+   GERENCIAMENTO DE PONTOS DE DOAÇÃO / COLETA
+   ========================================================= */
 async function carregarPontos() {
     const listaEl = document.getElementById('lista-pontos');
     const contEl = document.getElementById('cont-pontos');
@@ -625,7 +859,6 @@ function abrirModalPonto(ponto = null) {
     document.getElementById('pTelefone').value = ponto ? (ponto.telefone || '') : '';
     document.getElementById('pHorario').value = ponto ? (ponto.horarioFuncionamento || '') : '';
 
-    // Carrega dinamicamente a lista e seta o id do responsável se houver
     const responsavelId = ponto?.responsavel?.idUsuario || null;
     popularDropdownResponsavel(responsavelId);
 
@@ -643,7 +876,7 @@ async function handleSalvarPonto(e) {
     const dadosPonto = {
         nome: document.getElementById('pNome').value,
         endereco: document.getElementById('pEndereco').value,
-        responsavelId: document.getElementById('pResponsavel').value || null, // Busca id do dropdown
+        responsavelId: document.getElementById('pResponsavel').value || null,
         telefone: document.getElementById('pTelefone').value,
         horarioFuncionamento: document.getElementById('pHorario').value,
         ativo: true
@@ -661,9 +894,9 @@ async function handleSalvarPonto(e) {
         }
 
         if (id) {
-            await atualizarPontoColeta(id, formData); // Agora é Multipart no Backend
+            await atualizarPontoColeta(id, formData);
         } else {
-            await cadastrarPontoColeta(formData); // Agora é Multipart no Backend
+            await cadastrarPontoColeta(formData);
         }
 
         fecharModal(modal);
@@ -693,7 +926,6 @@ function exibirDetalhesPonto(p) {
     
     if (tituloEl) tituloEl.textContent = `Ponto: ${p.nome}`;
 
-    // Obtendo a primeira foto do ponto do novo array p.fotos
     const fotoUrl = (p.fotos && p.fotos.length > 0) ? p.fotos[0] : '';
 
     if (divMidia && imgFoto) {
@@ -744,23 +976,17 @@ function exibirDetalhesPonto(p) {
     abrirModalDialog(modal);
 }
 
-// Adicione esta nova função no js/pages/admin-page.js para popular o select:
 async function popularDropdownResponsavel(idSelecionado = null) {
     const selectEl = document.getElementById('pResponsavel');
     if (!selectEl) return;
 
     try {
-        // endpoint para obter os usuários aptos do seu novo UsuarioController
-        const response = await fetch('http://localhost:8080/api/v1/usuarios/responsaveis-disponiveis');
-        if (!response.ok) throw new Error('Não foi possível obter os usuários.');
-        
-        const usuarios = await response.json();
+        const usuarios = await listarResponsaveisDisponiveis();
         
         selectEl.innerHTML = '<option value="">Selecione um responsável...</option>';
         usuarios.forEach(user => {
             const opt = document.createElement('option');
             opt.value = user.idUsuario;
-            // Trata 'name' (entidade) ou 'nome' (DTO) para não exibir indefinido
             const nomeExibicao = user.nome || user.name || "Sem Nome";
             opt.textContent = `${nomeExibicao} (${user.email})`;
             if (idSelecionado && user.idUsuario === idSelecionado) {

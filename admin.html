@@ -39,6 +39,10 @@
             <span>📍 Pontos de Doação</span>
             <span class="admin-nav-badge" id="cont-pontos">0</span>
           </button>
+          <button type="button" class="admin-nav-item" id="aba-usuarios" data-tab="sec-usuarios">
+            <span>👥 Usuários</span>
+            <span class="admin-nav-badge" id="cont-usuarios">0</span>
+          </button>
         </nav>
       </div>
 
@@ -86,6 +90,19 @@
             <button type="button" class="btn btn--primario" id="btnNovoPonto">+ Novo ponto</button>
           </div>
           <ul class="linhas" id="lista-pontos"></ul>
+        </section>
+        <section id="sec-usuarios" hidden>
+          <div class="admin__barra" style="flex-wrap: wrap;">
+            <input type="search" class="entrada" id="filtro-usuarios" placeholder="Pesquisar por nome ou e-mail...">
+            <select class="entrada" id="filtro-role-usuario" style="max-width: 190px;">
+              <option value="">Todas as permissões</option>
+              <option value="ADMIN">Administrador (ADMIN)</option>
+              <option value="LIDER">Líder de Ponto (LIDER)</option>
+              <option value="USUARIO">Usuário Padrão (USUARIO)</option>
+            </select>
+            <button type="button" class="btn btn--primario" id="btnNovoUsuario">+ Novo usuário</button>
+          </div>
+          <ul class="linhas" id="lista-usuarios"></ul>
         </section>
       </main>
     </div>
@@ -199,7 +216,7 @@
 
     <!-- ÁREA DA FOTO (Melhoria visual: aparecerá a foto de forma de destaque) -->
     <div class="visualizacao-midia" id="modalDetalheMidia">
-     <img id="modalDetalheFoto" src="" alt="Foto do registro">
+      <img id="modalDetalheFoto" src="" alt="Foto do registro">
     </div>
 
     <div class="folha__corpo" id="conteudoDetalheAdmin"></div>
@@ -269,6 +286,48 @@
     <div class="folha__rodape">
       <button type="button" class="btn btn--claro btn-fechar-dialog" data-modal="modalPonto">Cancelar</button>
       <button type="submit" form="formPonto" class="btn btn--primario" id="btnSalvarPonto">Salvar ponto</button>
+    </div>
+  </dialog>
+
+  <dialog class="folha" id="modalUsuario" aria-labelledby="modalUsuarioTitulo">
+    <div class="folha__topo">
+      <h2 id="modalUsuarioTitulo">Novo usuário</h2>
+      <button type="button" class="btn-icone btn-fechar-dialog" data-modal="modalUsuario" aria-label="Fechar">✕</button>
+    </div>
+    <form class="folha__corpo form" id="formUsuario">
+      <input type="hidden" id="uId">
+
+      <div class="campo">
+        <label class="campo__rotulo" for="uNomeInput">Nome Completo</label>
+        <input class="entrada" id="uNomeInput" required placeholder="Ex.: Maria Silva">
+      </div>
+
+      <div class="campo">
+        <label class="campo__rotulo" for="uEmailInput">E-mail de Acesso</label>
+        <input class="entrada" type="email" id="uEmailInput" required placeholder="usuario@temquadra.com">
+      </div>
+
+      <div class="campo">
+        <label class="campo__rotulo" for="uRoleInput">Nível de Permissão</label>
+        <select class="entrada" id="uRoleInput" required>
+          <option value="USUARIO">Usuário Padrão (USUARIO)</option>
+          <option value="LIDER">Líder / Responsável (LIDER)</option>
+          <option value="ADMIN">Administrador Total (ADMIN)</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label class="campo__rotulo" for="uSenhaInput" id="labelSenhaUsuario">Senha</label>
+        <input class="entrada" type="password" id="uSenhaInput" placeholder="Mínimo 6 caracteres">
+        <small class="campo__dica" id="dicaSenhaUsuario" hidden
+          style="color: var(--admin-text-muted); font-size: 12px;">
+          Deixe em branco para manter a senha atual.
+        </small>
+      </div>
+    </form>
+    <div class="folha__rodape">
+      <button type="button" class="btn btn--claro btn-fechar-dialog" data-modal="modalUsuario">Cancelar</button>
+      <button type="submit" form="formUsuario" class="btn btn--primario" id="btnSalvarUsuario">Salvar usuário</button>
     </div>
   </dialog>
 
